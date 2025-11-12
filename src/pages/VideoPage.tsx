@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
-import { getVideo, listComments, saveComment } from '@/lib/storage'
+import { listComments, saveComment } from '@/lib/storage'
 
 export default function VideoPage(){
   const { id } = useParams()
@@ -11,8 +11,14 @@ export default function VideoPage(){
 
   useEffect(()=>{
     if(!id) return
-    const v = getVideo(id)
-    setVideo(v)
+    fetch(`http://localhost:4000/api/video/${id}`)
+      .then(r=> r.ok ? r.json() : Promise.reject())
+      .then(data=> setVideo(data))
+      .catch(()=>{
+        // fallback: try localStorage
+        const local = (window as any).__LOCAL_VIDEOS || null
+        setVideo(local)
+      })
     setComments(listComments(id))
   },[id])
 
@@ -25,11 +31,18 @@ export default function VideoPage(){
 
   if(!video) return <div className="p-4">فيديو غير موجود</div>
 
+  const src = video.filename ? `http://localhost:4000/uploads/${video.filename}` : video.dataUrl
+
   return (
     <div dir="rtl" className="max-w-3xl mx-auto p-4">
       <h2 className="text-xl font-semibold mb-2">{video.title}</h2>
       <p className="text-sm text-gray-600 mb-2">{video.description}</p>
-      <video src={video.dataUrl} controls className="w-full rounded mb-3" />
+
+      <div className="relative mb-3">
+        <video onContextMenu={(e)=>e.preventDefault()} src={src} controls controlsList="nodownload" className="w-full rounded" />
+        {/* simple visible watermark overlay to discourage reuse */}
+        <div className="pointer-events-none absolute left-3 top-3 text-white text-opacity-80 text-sm bg-black bg-opacity-20 px-2 py-1 rounded">© موقع الوصفات</div>
+      </div>
 
       <section className="bg-white p-3 rounded">
         <h3 className="font-semibold mb-2">التعليقات</h3>
